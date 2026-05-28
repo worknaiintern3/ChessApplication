@@ -1,6 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-
-const SOCKET_URL = 'http://192.168.1.5:5000';
+import { SOCKET_URL } from '../constants/config';
 
 let socket: Socket | null = null;
 

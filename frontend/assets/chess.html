@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+<link rel="stylesheet" href="./js/chessboard-1.0.0.min.css">
 <style>
 *{box-sizing:border-box}
 body{font-family:'Inter',sans-serif;background:#0f172a;color:#f8fafc;margin:0;padding:12px;text-align:center}
@@ -52,9 +52,9 @@ button:active{transform:scale(0.95)}
   <button id="nextMoveBtn" onclick="showNextMove()">🧭 Best Move</button>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+<script src="./js/jquery-3.6.0.min.js"></script>
+<script src="./js/chess.min.js"></script>
+<script src="./js/chessboard-1.0.0.min.js"></script>
 <script>
 // ── Config ──────────────────────────────────────────────
 let AI_DEPTH=2, HINTS_ON=false, TRIAL_MODE=false, currentLevel=1;
@@ -96,11 +96,12 @@ function initGame(depth,hints,trial){
 }
 
 // ── Engine ───────────────────────────────────────────────
+// Canonical AI logic lives in frontend/utils/chessAI.ts
+// This is the JS equivalent used inside the WebView.
 const game=new Chess();
 const statusDiv=document.getElementById('status');
 const hintBox=document.getElementById('hintBox');
 const pieceValues={p:100,n:320,b:330,r:500,q:900,k:20000};
-
 const pawnTable=[0,0,0,0,0,0,0,0,50,50,50,50,50,50,50,50,10,10,20,30,30,20,10,10,5,5,10,25,25,10,5,5,0,0,0,20,20,0,0,0,5,-5,-10,0,0,-10,-5,5,5,10,10,-20,-20,10,10,5,0,0,0,0,0,0,0,0];
 const knightTable=[-50,-40,-30,-30,-30,-30,-40,-50,-40,-20,0,0,0,0,-20,-40,-30,0,10,15,15,10,0,-30,-30,5,15,20,20,15,5,-30,-30,0,15,20,20,15,0,-30,-30,5,10,15,15,10,5,-30,-40,-20,0,5,5,0,-20,-40,-50,-40,-30,-30,-30,-30,-40,-50];
 
@@ -111,10 +112,10 @@ function getPosVal(p,r,c){
   if(p.type==='n')return knightTable[idx]||0;
   return 0;
 }
-function evalBoard(board){
+function evalBoard(b){
   let t=0;
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
-    const p=board[i][j]; if(!p)continue;
+    const p=b[i][j]; if(!p)continue;
     const v=(pieceValues[p.type]||0)+getPosVal(p,i,j);
     t+=p.color==='w'?v:-v;
   }
@@ -134,16 +135,22 @@ function minimax(d,g,a,b,isMax){
     return best;
   }
 }
-function getBestMove(forColor){
-  const moves=game.moves({verbose:true}); if(!moves.length)return null;
-  let bestMove=null,bestVal=forColor==='b'?Infinity:-Infinity;
-  for(let i=0;i<moves.length;i++){
-    game.move(moves[i]);
-    const val=minimax(AI_DEPTH-1,game,-Infinity,Infinity,forColor==='b');
-    game.undo();
-    if(forColor==='b'?val<bestVal:val>bestVal){bestVal=val;bestMove=moves[i];}
-  }
-  return bestMove;
+// Async: yields between root moves so the WebView thread stays responsive
+function getBestMoveAsync(forColor){
+  return new Promise(resolve=>{
+    const moves=game.moves({verbose:true}); if(!moves.length){resolve(null);return;}
+    let bestMove=moves[0],bestVal=forColor==='b'?Infinity:-Infinity,idx=0;
+    function step(){
+      if(idx>=moves.length){resolve(bestMove);return;}
+      const m=moves[idx++];
+      game.move(m);
+      const val=minimax(AI_DEPTH-1,game,-Infinity,Infinity,forColor==='b');
+      game.undo();
+      if(forColor==='b'?val<bestVal:val>bestVal){bestVal=val;bestMove=m;}
+      setTimeout(step,0);
+    }
+    setTimeout(step,0);
+  });
 }
 
 // ── Dot Overlay System ───────────────────────────────────
@@ -255,46 +262,47 @@ function highlightThreatenedPieces(){
 function makeBestMove(){
   if(game.game_over())return;
   statusDiv.innerHTML='🤔 Thinking...';
-  setTimeout(()=>{
-    const moves=game.moves({verbose:true});
-    let move;
-    if(currentLevel===1&&Math.random()<0.35){
-      move=moves[Math.floor(Math.random()*moves.length)];
-    }else{
-      move=getBestMove('b')||moves[Math.floor(Math.random()*moves.length)];
-    }
+  const moves=game.moves({verbose:true});
+  if(currentLevel===1&&Math.random()<0.35){
+    const move=moves[Math.floor(Math.random()*moves.length)];
     game.move(move);
     board.position(game.fen());
-    clearAllHighlights();
-    highlightThreatenedPieces(); // show red on threatened white pieces after AI moves
-    updateStatus();
-  },50);
+    clearAllHighlights(); highlightThreatenedPieces(); updateStatus();
+  } else {
+    getBestMoveAsync('b').then(move=>{
+      game.move(move||moves[0]);
+      board.position(game.fen());
+      clearAllHighlights(); highlightThreatenedPieces(); updateStatus();
+    });
+  }
 }
 
 // ── Hint ─────────────────────────────────────────────────
 function showHint(){
   if(game.turn()!=='w'||game.game_over())return;
   clearAllHighlights();
-  const best=getBestMove('w'); if(!best)return;
-  const fromEl=getSquareEl(best.from);
-  const toEl=getSquareEl(best.to);
-  if(fromEl)fromEl.classList.add('sq-hint-from');
-  if(toEl)toEl.classList.add('sq-hint-to');
-  hintBox.style.display='block';
-  hintBox.innerHTML=`💡 Hint: Move <b>${best.piece.toUpperCase()}</b> from <b>${best.from}</b> → <b>${best.to}</b>`;
-  setTimeout(clearAllHighlights,4000);
+  getBestMoveAsync('w').then(best=>{
+    if(!best)return;
+    const fromEl=getSquareEl(best.from), toEl=getSquareEl(best.to);
+    if(fromEl)fromEl.classList.add('sq-hint-from');
+    if(toEl)toEl.classList.add('sq-hint-to');
+    hintBox.style.display='block';
+    hintBox.innerHTML=`💡 Hint: Move <b>${best.piece.toUpperCase()}</b> from <b>${best.from}</b> → <b>${best.to}</b>`;
+    setTimeout(clearAllHighlights,4000);
+  });
 }
 
 function showNextMove(){
   if(game.turn()!=='w'||game.game_over())return;
   clearAllHighlights();
-  const best=getBestMove('w'); if(!best)return;
-  const fromEl=getSquareEl(best.from);
-  const toEl=getSquareEl(best.to);
-  if(fromEl)fromEl.classList.add('sq-hint-from');
-  if(toEl)toEl.classList.add('sq-hint-to');
-  hintBox.style.display='block';
-  hintBox.innerHTML=`🧭 Best: <b>${best.san}</b> — ${getMoveExpl(best)}`;
+  getBestMoveAsync('w').then(best=>{
+    if(!best)return;
+    const fromEl=getSquareEl(best.from), toEl=getSquareEl(best.to);
+    if(fromEl)fromEl.classList.add('sq-hint-from');
+    if(toEl)toEl.classList.add('sq-hint-to');
+    hintBox.style.display='block';
+    hintBox.innerHTML=`🧭 Best: <b>${best.san}</b> — ${getMoveExpl(best)}`;
+  });
 }
 
 function getMoveExpl(m){
@@ -325,7 +333,7 @@ const board=Chessboard('board',{
   draggable:false,
   position:'start',
   showNotation:true,
-  pieceTheme:'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+  pieceTheme:'./js/img/chesspieces/wikipedia/{piece}.png'
 });
 
 $('#board').on('click','.square-55d63',function(){

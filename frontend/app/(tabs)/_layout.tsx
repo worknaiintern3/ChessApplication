@@ -1,54 +1,116 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBoardTheme } from '../../context/ThemeContext';
 
 export default function TabsLayout() {
+  const { appColors } = useBoardTheme();
+  const insets = useSafeAreaInsets();
+
+  const tabHeight = 56 + (insets.bottom > 0 ? insets.bottom : 8);
+  const tabPaddingBottom = insets.bottom > 0 ? insets.bottom : 8;
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#0f172a',
-          borderTopColor: 'rgba(255,255,255,0.1)',
+          backgroundColor: appColors.card,
+          borderTopColor: appColors.border,
+          borderTopWidth: 1,
+          height: tabHeight,
+          paddingBottom: tabPaddingBottom,
+          paddingTop: 8,
         },
-        tabBarActiveTintColor: '#3b82f6',
-        tabBarInactiveTintColor: '#64748b',
+        tabBarActiveTintColor: appColors.accent,
+        tabBarInactiveTintColor: appColors.subtext,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '700',
+        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
+          title: 'Home',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="home" color={color} size={size} />
+          ),
         }}
       />
       <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="settings" color={color} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person" color={color} size={size} />
+          ),
+        }}
+      />
+
+      {/* Hidden Screens inside the Tabs router tree */}
+      <Tabs.Screen
         name="game"
         options={{
-          title: 'vs AI',
-          tabBarIcon: ({ color, size }) => <Ionicons name="game-controller" size={size} color={color} />,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="level-select"
+        options={{
+          href: null,
+          tabBarStyle: { display: 'none' },
         }}
       />
       <Tabs.Screen
         name="multiplayer"
         options={{
-          title: 'vs People',
-          tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color} />,
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="multiplayer-game"
+        options={{
+          href: null,
+          tabBarStyle: { display: 'none' },
         }}
       />
       <Tabs.Screen
         name="history"
         options={{
-          title: 'History',
-          tabBarIcon: ({ color, size }) => <Ionicons name="time" size={size} color={color} />,
+          href: null,
         }}
       />
       <Tabs.Screen
-        name="multiplayer-game"
-        options={{ href: null }}
+        name="leaderboard"
+        options={{
+          href: null,
+        }}
       />
       <Tabs.Screen
-        name="level-select"
-        options={{ href: null }}
+        name="pgn-viewer"
+        options={{
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="premium"
+        options={{
+          href: null,
+        }}
       />
     </Tabs>
   );

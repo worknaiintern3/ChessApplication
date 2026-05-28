@@ -1,122 +1,236 @@
 import React, { useEffect, useState } from 'react';
-import {
-  View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, ActivityIndicator,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
+import { useBoardTheme, AppThemeColors } from '../../context/ThemeContext';
 import { gameAPI } from '../../services/api';
 
 interface Stats {
-  username: string;
   gamesPlayed: number;
   gamesWon: number;
   gamesLost: number;
+  elo: number;
+  winStreak: number;
+  bestStreak: number;
+  bestWinLevel: number;
 }
 
 export default function DashboardScreen() {
   const { user, logout } = useAuth();
+  const { appTheme, appColors, setAppTheme } = useBoardTheme();
   const router = useRouter();
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    gameAPI.getStats()
-      .then((res) => setStats(res.data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    gameAPI.getStats().then(res => setStats(res.data)).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   const winRate = stats && stats.gamesPlayed > 0
-    ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100)
-    : 0;
+    ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) : 0;
+
+  const styles = getStyles(appColors);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Welcome back,</Text>
-          <Text style={styles.username}>♟ {user?.username}</Text>
+    <View style={styles.container}>
+      {/* Top Bar */}
+      <View style={styles.topBar}>
+        <View style={styles.logoRow}>
+          <Text style={styles.logoIcon}>♛</Text>
+          <Text style={styles.logoText}>OMENXIS</Text>
         </View>
-        <TouchableOpacity style={styles.logoutBtn} onPress={logout}>
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+        <View style={styles.topActions}>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => setAppTheme(appTheme === 'dark' ? 'light' : 'dark')}>
+            <Text style={styles.iconBtnText}>{appTheme === 'dark' ? '☀️' : '🌙'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/(tabs)/profile')}>
+            <Text style={styles.iconBtnText}>👤</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/(tabs)/settings')}>
+            <Text style={styles.iconBtnText}>⚙️</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.logoutBtn} onPress={async () => {
+            await logout();
+            router.replace('/(auth)/login');
+          }}>
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Stats Cards */}
-      {loading ? (
-        <ActivityIndicator color="#3b82f6" size="large" style={{ marginTop: 40 }} />
-      ) : (
-        <View style={styles.statsGrid}>
-          <StatCard label="Games Played" value={stats?.gamesPlayed ?? 0} color="#3b82f6" />
-          <StatCard label="Wins" value={stats?.gamesWon ?? 0} color="#22c55e" />
-          <StatCard label="Losses" value={stats?.gamesLost ?? 0} color="#ef4444" />
-          <StatCard label="Win Rate" value={`${winRate}%`} color="#f59e0b" />
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* User Card */}
+        <View style={styles.userCard}>
+          <View style={styles.userAvatar}>
+            <Text style={styles.userAvatarText}>{user?.username?.[0]?.toUpperCase() ?? 'G'}</Text>
+          </View>
+          <View>
+            <Text style={styles.userName}>{user?.username}</Text>
+            <Text style={styles.userRank}>
+              🏅 Rank: {stats?.elo && stats.elo >= 1600 ? 'Chess Master' : stats?.elo && stats.elo >= 1400 ? 'Advanced' : 'Chess Beginner'}
+            </Text>
+          </View>
+          {stats?.elo && (
+            <View style={styles.eloBadge}>
+              <Text style={styles.eloValue}>⚡ {stats.elo}</Text>
+            </View>
+          )}
         </View>
-      )}
 
-      {/* Play Buttons */}
-      <TouchableOpacity style={styles.playButton} onPress={() => router.push('/(tabs)/level-select')}>
-        <Text style={styles.playButtonText}>🤖  Play vs Computer</Text>
-      </TouchableOpacity>
+        {/* Stats Row */}
+        {loading ? (
+          <ActivityIndicator color={appColors.accent} size="large" style={{ marginVertical: 30 }} />
+        ) : (
+          <View style={styles.statsRow}>
+            <StatBox label="Played" value={stats?.gamesPlayed ?? 0} color={appColors.accent} colors={appColors} />
+            <StatBox label="Wins" value={stats?.gamesWon ?? 0} color="#00ff88" colors={appColors} />
+            <StatBox label="Losses" value={stats?.gamesLost ?? 0} color="#ff4444" colors={appColors} />
+            <StatBox label="Win %" value={`${winRate}%`} color="#ffd700" colors={appColors} />
+          </View>
+        )}
 
-      <TouchableOpacity style={styles.multiplayerButton} onPress={() => router.push('/(tabs)/multiplayer')}>
-        <Text style={styles.multiplayerButtonText}>👥  Play vs People</Text>
-      </TouchableOpacity>
+        {/* Section Label */}
+        <Text style={styles.sectionLabel}>GAMEPLAY</Text>
 
-      {/* History Button */}
-      <TouchableOpacity style={styles.historyButton} onPress={() => router.push('/(tabs)/history')}>
-        <Text style={styles.historyButtonText}>📋  View Game History</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        {/* Mode Buttons */}
+        <TouchableOpacity style={styles.modeBtn} onPress={() => router.push('/(tabs)/level-select')}>
+          <Text style={styles.modeBtnIcon}>🤖</Text>
+          <View style={styles.modeBtnInfo}>
+            <Text style={styles.modeBtnTitle}>Singleplayer</Text>
+            <Text style={styles.modeBtnDesc}>Play vs Computer AI</Text>
+          </View>
+          <Text style={styles.modeBtnArrow}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.modeBtn} onPress={() => router.push('/(tabs)/multiplayer')}>
+          <Text style={styles.modeBtnIcon}>👥</Text>
+          <View style={styles.modeBtnInfo}>
+            <Text style={styles.modeBtnTitle}>Multiplayer</Text>
+            <Text style={styles.modeBtnDesc}>Play vs Real Players</Text>
+          </View>
+          <Text style={styles.modeBtnArrow}>›</Text>
+        </TouchableOpacity>
+
+        {/* Section Label */}
+        <Text style={styles.sectionLabel}>LEADERBOARD</Text>
+
+        <TouchableOpacity style={styles.leaderboardBtn} onPress={() => router.push('/(tabs)/leaderboard')}>
+          <Text style={styles.leaderboardIcon}>🏆</Text>
+          <Text style={styles.leaderboardText}>View Top Players</Text>
+          <Text style={styles.modeBtnArrow}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.historyBtn} onPress={() => router.push('/(tabs)/history')}>
+          <Text style={styles.leaderboardIcon}>📋</Text>
+          <Text style={styles.leaderboardText}>Game History</Text>
+          <Text style={styles.modeBtnArrow}>›</Text>
+        </TouchableOpacity>
+
+        {/* Premium Banner */}
+        <TouchableOpacity style={styles.premiumBanner} onPress={() => router.push('/(tabs)/premium')}>
+          <Text style={styles.premiumIcon}>👑</Text>
+          <View style={styles.premiumInfo}>
+            <Text style={styles.premiumTitle}>Elite Memberships</Text>
+            <Text style={styles.premiumDesc}>Unlock hints, skins & more</Text>
+          </View>
+          <Text style={styles.premiumArrow}>›</Text>
+        </TouchableOpacity>
+
+        {stats?.winStreak && stats.winStreak > 0 ? (
+          <View style={styles.streakBanner}>
+            <Text style={styles.streakText}>🔥 {stats.winStreak} Win Streak!</Text>
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
-function StatCard({ label, value, color }: { label: string; value: number | string; color: string }) {
+function StatBox({ label, value, color, colors }: { label: string; value: number | string; color: string; colors: AppThemeColors }) {
+  const styles = getStyles(colors);
   return (
-    <View style={[styles.statCard, { borderTopColor: color }]}>
+    <View style={[styles.statBox, { borderTopColor: color }]}>
       <Text style={[styles.statValue, { color }]}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0f172a' },
-  content: { padding: 24, paddingTop: 60 },
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: 32,
+const getStyles = (colors: AppThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  topBar: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 20, paddingTop: 56, paddingBottom: 14,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+    backgroundColor: colors.background,
   },
-  greeting: { fontSize: 14, color: '#94a3b8' },
-  username: { fontSize: 24, fontWeight: '800', color: '#f8fafc' },
-  logoutBtn: {
-    backgroundColor: 'rgba(239,68,68,0.15)', borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)',
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logoIcon: { fontSize: 22, color: colors.accent },
+  logoText: { fontSize: 18, fontWeight: '900', color: colors.text, letterSpacing: 3 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  iconBtn: { backgroundColor: colors.card, borderRadius: 8, padding: 8, borderWidth: 1, borderColor: colors.border },
+  iconBtnText: { fontSize: 16 },
+  logoutBtn: { backgroundColor: 'rgba(255,68,68,0.1)', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(255,68,68,0.3)' },
+  logoutText: { color: '#ff4444', fontWeight: '700', fontSize: 12 },
+  content: { padding: 20, paddingBottom: 100 },
+  userCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.card, borderRadius: 14, padding: 16,
+    borderWidth: 1, borderColor: colors.border, marginBottom: 20,
   },
-  logoutText: { color: '#ef4444', fontWeight: '600', fontSize: 13 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 32 },
-  statCard: {
-    flex: 1, minWidth: '45%', backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: 16, padding: 20, borderTopWidth: 3,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)',
+  userAvatar: {
+    width: 48, height: 48, borderRadius: 12,
+    backgroundColor: colors.accent + '22', borderWidth: 1, borderColor: colors.accent,
+    justifyContent: 'center', alignItems: 'center',
   },
-  statValue: { fontSize: 32, fontWeight: '800', marginBottom: 4 },
-  statLabel: { fontSize: 13, color: '#94a3b8', fontWeight: '500' },
-  playButton: {
-    backgroundColor: '#3b82f6', borderRadius: 16, padding: 18,
-    alignItems: 'center', marginBottom: 14,
-    shadowColor: '#3b82f6', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 12,
+  userAvatarText: { fontSize: 20, fontWeight: '800', color: colors.accent },
+  userName: { fontSize: 18, fontWeight: '800', color: colors.text },
+  userRank: { fontSize: 12, color: '#ffd700', marginTop: 2 },
+  eloBadge: { marginLeft: 'auto', backgroundColor: '#ffd70022', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#ffd70044' },
+  eloValue: { fontSize: 14, fontWeight: '800', color: '#ffd700' },
+  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 28 },
+  statBox: {
+    flex: 1, backgroundColor: colors.card, borderRadius: 12, padding: 14,
+    borderTopWidth: 2, borderWidth: 1, borderColor: colors.border, alignItems: 'center',
   },
-  playButtonText: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  multiplayerButton: {
-    backgroundColor: 'rgba(34,197,94,0.15)', borderRadius: 16, padding: 18,
-    alignItems: 'center', marginBottom: 14, borderWidth: 1, borderColor: 'rgba(34,197,94,0.4)',
+  statValue: { fontSize: 22, fontWeight: '900' },
+  statLabel: { fontSize: 10, color: colors.subtext, marginTop: 2, fontWeight: '600', textTransform: 'uppercase' },
+  sectionLabel: { fontSize: 11, color: colors.accent, fontWeight: '800', letterSpacing: 2, marginBottom: 12, marginTop: 4 },
+  modeBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.card, borderRadius: 14, padding: 16,
+    borderWidth: 1, borderColor: colors.border, marginBottom: 10,
   },
-  multiplayerButtonText: { color: '#22c55e', fontSize: 18, fontWeight: '700' },
-    backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 16, padding: 18,
-    alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+  modeBtnIcon: { fontSize: 26 },
+  modeBtnInfo: { flex: 1 },
+  modeBtnTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  modeBtnDesc: { fontSize: 12, color: colors.subtext, marginTop: 2 },
+  modeBtnArrow: { fontSize: 22, color: colors.accent, fontWeight: '300' },
+  leaderboardBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.card, borderRadius: 14, padding: 16,
+    borderWidth: 1, borderColor: colors.border, marginBottom: 10,
   },
-  historyButtonText: { color: '#94a3b8', fontSize: 16, fontWeight: '600' },
+  historyBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.card, borderRadius: 14, padding: 16,
+    borderWidth: 1, borderColor: colors.border, marginBottom: 20,
+  },
+  leaderboardIcon: { fontSize: 26 },
+  leaderboardText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
+  streakBanner: {
+    backgroundColor: '#ff440022', borderRadius: 12, padding: 14,
+    alignItems: 'center', borderWidth: 1, borderColor: '#ff440044',
+  },
+  streakText: { color: '#ff6644', fontSize: 16, fontWeight: '800' },
+  premiumBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.accent + '0d', borderRadius: 14, padding: 16,
+    borderWidth: 1.5, borderColor: colors.accent + '44', marginBottom: 20,
+  },
+  premiumIcon: { fontSize: 26 },
+  premiumInfo: { flex: 1 },
+  premiumTitle: { fontSize: 15, fontWeight: '800', color: colors.accent },
+  premiumDesc: { fontSize: 12, color: colors.subtext, marginTop: 2 },
+  premiumArrow: { fontSize: 22, color: colors.accent, fontWeight: '300' },
 });

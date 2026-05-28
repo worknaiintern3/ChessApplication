@@ -1,112 +1,103 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useBoardTheme, AppThemeColors } from '../../context/ThemeContext';
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+const TIPS = [
+  { icon: '♟', title: 'Control the Center', desc: 'Place pawns on e4/d4 to control the center of the board early.' },
+  { icon: '♞', title: 'Develop Your Pieces', desc: 'Move knights and bishops out before castling. Dont move the same piece twice.' },
+  { icon: '♚', title: 'Castle Early', desc: 'Castling protects your king and connects your rooks.' },
+  { icon: '♛', title: 'Dont Bring Queen Early', desc: 'Early queen development can be punished by opponent tempo attacks.' },
+  { icon: '♜', title: 'Connect Your Rooks', desc: 'After castling, connect rooks on the back rank for maximum power.' },
+  { icon: '⚔️', title: 'Think Before You Move', desc: 'Always ask: Is my piece safe? Does this move create a weakness?' },
+];
 
-export default function TabTwoScreen() {
+export default function ExploreScreen() {
+  const router = useRouter();
+  const { appColors } = useBoardTheme();
+
+  const styles = getStyles(appColors);
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has numberss two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <View style={styles.logoRow}>
+          <Text style={styles.logoIcon}>♛</Text>
+          <Text style={styles.logoText}>OMENXIS</Text>
+        </View>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={styles.sectionLabel}>CHESS TIPS</Text>
+
+        {TIPS.map((tip, i) => (
+          <View key={i} style={styles.tipCard}>
+            <Text style={styles.tipIcon}>{tip.icon}</Text>
+            <View style={styles.tipInfo}>
+              <Text style={styles.tipTitle}>{tip.title}</Text>
+              <Text style={styles.tipDesc}>{tip.desc}</Text>
+            </View>
+          </View>
+        ))}
+
+        <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
+
+        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/level-select')}>
+          <Text style={styles.actionIcon}>🤖</Text>
+          <Text style={styles.actionText}>Play vs Computer</Text>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/leaderboard')}>
+          <Text style={styles.actionIcon}>🏆</Text>
+          <Text style={styles.actionText}>View Leaderboard</Text>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/premium')}>
+          <Text style={styles.actionIcon}>👑</Text>
+          <Text style={styles.actionText}>Elite Memberships</Text>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.actionBtn} onPress={() => Linking.openURL('https://www.chess.com/learn-how-to-play-chess')}>
+          <Text style={styles.actionIcon}>📖</Text>
+          <Text style={styles.actionText}>Learn Chess Rules</Text>
+          <Text style={styles.actionArrow}>›</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+const getStyles = (colors: AppThemeColors) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 20, paddingTop: 56, paddingBottom: 14,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+    backgroundColor: colors.background,
   },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logoIcon: { fontSize: 20, color: colors.accent },
+  logoText: { fontSize: 18, fontWeight: '900', color: colors.text, letterSpacing: 3 },
+  content: { padding: 20, paddingBottom: 40 },
+  sectionLabel: { fontSize: 11, color: colors.accent, fontWeight: '800', letterSpacing: 2, marginBottom: 12, marginTop: 8 },
+  tipCard: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 14,
+    backgroundColor: colors.card, borderRadius: 14, padding: 16,
+    marginBottom: 10, borderWidth: 1, borderColor: colors.border,
   },
+  tipIcon: { fontSize: 24, marginTop: 2, color: colors.text },
+  tipInfo: { flex: 1 },
+  tipTitle: { fontSize: 14, fontWeight: '800', color: colors.text, marginBottom: 4 },
+  tipDesc: { fontSize: 12, color: colors.subtext, lineHeight: 18 },
+  actionBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.card, borderRadius: 14, padding: 16,
+    marginBottom: 10, borderWidth: 1, borderColor: colors.border,
+  },
+  actionIcon: { fontSize: 22 },
+  actionText: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
+  actionArrow: { fontSize: 22, color: colors.accent },
 });

@@ -6,14 +6,15 @@ interface User {
   id: string;
   username: string;
   email: string;
+  role: 'user' | 'admin';
 }
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
+  register: (username: string, email: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -26,13 +27,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const loadAuth = async () => {
-      const storedToken = await AsyncStorage.getItem('token');
-      const storedUser = await AsyncStorage.getItem('user');
-      if (storedToken && storedUser) {
-        setToken(storedToken);
-        setUser(JSON.parse(storedUser));
+      try {
+        const storedToken = await AsyncStorage.getItem('token');
+        const storedUser = await AsyncStorage.getItem('user');
+        if (storedToken && storedUser) {
+          setToken(storedToken);
+          setUser(JSON.parse(storedUser));
+        }
+      } catch (err) {
+        console.error('Failed to load auth state:', err);
+        // Clear corrupted storage so it is reset
+        await AsyncStorage.multiRemove(['token', 'user']);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     loadAuth();
   }, []);
@@ -43,6 +51,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await AsyncStorage.setItem('user', JSON.stringify(res.data.user));
     setToken(res.data.token);
     setUser(res.data.user);
+    return res.data.user;
   };
 
   const register = async (username: string, email: string, password: string) => {
@@ -51,6 +60,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await AsyncStorage.setItem('user', JSON.stringify(res.data.user));
     setToken(res.data.token);
     setUser(res.data.user);
+    return res.data.user;
   };
 
   const logout = async () => {
